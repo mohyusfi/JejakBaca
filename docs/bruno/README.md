@@ -11,4 +11,4 @@ Koleksi ini mencakup seluruh endpoint REST (`/api/v1/*`), dokumentasi (`/api/doc
    - `01-System-and-Docs/Health Check` (v1 dengan header `Sunset`) dan `Health Check v2` untuk memastikan server backend menyala (`http://localhost:3000`).
    - `02-Auth/Login Admin` untuk mengisi `adminToken` secara otomatis.
    - `02-Auth/Register User` (atau `Login User` jika sudah terdaftar) untuk mengisi `userToken` secara otomatis.
-   - Lanjutkan ke `03-Library-Books`, `04-Admin-Books`, `05-Loans`, `06-Public-Books`, `07-Readlist`, `08-GraphQL`, dan `09-Public-Journals`.
+   - Lanjutkan ke `03-Library-Books`, `04-Admin-Books`, `05-Loans`, `06-Public-Books`, `07-Readlist`, `08-GraphQL`, dan `09-Public-Journals` (v1 dengan header `Sunset` & `Search Public Journals v2`).

@@ -54,6 +54,7 @@ export function createApp(options = {}) {
   router.get('/api/v1/public-books', optionalAuthMiddleware, publicBookController.searchPublicBooks);
   router.get('/api/v1/public-books/:workId', optionalAuthMiddleware, publicBookController.getPublicBookById);
   router.get('/api/v1/public-journals', optionalAuthMiddleware, publicJournalController.searchPublicJournals);
+  router.get('/api/v2/public-journals', optionalAuthMiddleware, publicJournalController.searchPublicJournalsV2);
   // 6. Rute Readlist Pribadi User
   router.get('/api/v1/readlist', authMiddleware, roleGuard('user'), readlistController.getReadlist);
   router.post('/api/v1/readlist', authMiddleware, roleGuard('user'), readlistController.addToReadlist);

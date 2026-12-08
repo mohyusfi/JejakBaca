@@ -204,6 +204,29 @@ async function fetchCrossrefJson(url, options = {}) {
   }
 }
 
+/**
+ * Memformat item jurnal publik v1 menjadi bentuk v2 (nested publication & metrics)
+ * @param {object} item
+ * @returns {object}
+ */
+export function formatPublicJournalV2(item) {
+  return {
+    doi: item.doi,
+    title: item.title,
+    authors: item.authors,
+    publication: {
+      journal: item.journal,
+      publisher: item.publisher,
+      year: item.publishedYear,
+      type: item.type,
+    },
+    metrics: {
+      citationCount: item.citationCount,
+    },
+    url: item.url,
+  };
+}
+
 export const publicJournalService = {
   /**
    * Mencari referensi jurnal dan karya ilmiah publik melalui proxy Crossref API
@@ -289,6 +312,21 @@ export const publicJournalService = {
     return {
       items: cachedResult.items,
       meta: cachedResult.meta,
+    };
+  },
+
+  /**
+   * Mencari referensi jurnal publik versi v2 dengan struktur nested publication & metrics
+   * @param {{ q?: string, page?: number | string, limit?: number | string }} [query]
+   * @param {{ baseUrl?: string, timeoutMs?: number, ttlMs?: number, now?: number, fetchFn?: Function }} [options]
+   * @returns {Promise<{ items: object[], meta: { page: number, limit: number, total: number, totalPages: number } }>}
+   */
+  async searchPublicJournalsV2(query = {}, options = {}) {
+    const { items, meta } = await this.searchPublicJournals(query, options);
+
+    return {
+      items: items.map(formatPublicJournalV2),
+      meta,
     };
   },
 };

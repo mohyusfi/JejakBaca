@@ -21,6 +21,9 @@ for (const envPath of possibleEnvPaths) {
   }
 }
 
+const defaultApiV1Sunset = 'Wed, 30 Jun 2027 23:59:59 GMT';
+const apiV1Sunset = process.env.API_V1_SUNSET || process.env.HEALTH_V1_SUNSET || defaultApiV1Sunset;
+
 export const config = {
   port: Number(process.env.PORT) || 3000,
   host: process.env.HOST || '0.0.0.0',
@@ -36,7 +39,8 @@ export const config = {
   openLibraryUserAgent: process.env.OPEN_LIBRARY_USER_AGENT || 'UNTAD-Library-Proxy/1.0 (library@untad.ac.id)',
   openLibraryTimeoutMs: Number(process.env.OPEN_LIBRARY_TIMEOUT_MS) || 8000,
   openLibraryCacheTtlMs: Number(process.env.OPEN_LIBRARY_CACHE_TTL_MS) || 5 * 60 * 1000,
-  healthV1Sunset: process.env.HEALTH_V1_SUNSET || 'Wed, 30 Jun 2027 23:59:59 GMT',
+  apiV1Sunset,
+  healthV1Sunset: process.env.HEALTH_V1_SUNSET || apiV1Sunset,
   crossrefBaseUrl: process.env.CROSSREF_BASE_URL || 'https://api.crossref.org',
   crossrefUserAgent: process.env.CROSSREF_USER_AGENT || 'UNTAD-Library-Proxy/1.0 (mailto:library@untad.ac.id)',
   crossrefTimeoutMs: Number(process.env.CROSSREF_TIMEOUT_MS) || 8000,
