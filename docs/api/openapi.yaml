@@ -8,8 +8,8 @@ info:
     Aturan domain utama:
     - **Buku Perpustakaan** (dikelola Admin) hanya untuk fitur **Pinjam & Kembalikan** secara *self-service* oleh User.
     - **Buku Publik** (proxy ke Open Library API) tidak dapat dipinjam/dikembalikan, dan **hanya** untuk dilihat deskripsinya serta disimpan/dihapus pada **Readlist**.
-    - **Jurnal Publik** (proxy ke Crossref API melalui `GET /api/v1/public-journals`) menyediakan pencarian referensi jurnal dan karya ilmiah eksternal secara *read-only*, terpisah dari Buku Perpustakaan maupun Readlist.
-    - Seluruh endpoint REST menggunakan prefix versi `/api/v1` (dengan `/api/v2/health` sebagai versi terbaru untuk health check serta header `Sunset` pada `GET /api/v1/health`), sedangkan endpoint GraphQL tunggal berada di `POST /graphql`.
+    - **Jurnal Publik** (proxy ke Crossref API melalui `GET /api/v1/public-journals` [deprecated dengan header `Sunset`] dan `GET /api/v2/public-journals`) menyediakan pencarian referensi jurnal dan karya ilmiah eksternal secara *read-only*, terpisah dari Buku Perpustakaan maupun Readlist.
+    - Seluruh endpoint REST menggunakan prefix versi `/api/v1` (dengan `/api/v2/health` dan `/api/v2/public-journals` sebagai versi terbaru serta header `Sunset` pada pasangan `/api/v1` terkait), sedangkan endpoint GraphQL tunggal berada di `POST /graphql`.
 
 servers:
   - url: http://localhost:3000
@@ -482,6 +482,53 @@ components:
         citationCount:
           type: integer
           example: 12
+        url:
+          type: string
+          format: uri
+          example: https://doi.org/10.1145/1234567
+
+    PublicJournalSummaryV2:
+      type: object
+      required: [doi, title, authors, publication, metrics, url]
+      properties:
+        doi:
+          type: string
+          example: 10.1145/1234567
+        title:
+          type: string
+          example: A Survey of Software Engineering Research
+        authors:
+          type: array
+          items:
+            type: string
+          example: [Andi Pratama, Siti Rahma]
+        publication:
+          type: object
+          required: [journal, publisher, year, type]
+          properties:
+            journal:
+              type: string
+              nullable: true
+              example: Journal of Computer Science
+            publisher:
+              type: string
+              nullable: true
+              example: ACM
+            year:
+              type: integer
+              nullable: true
+              example: 2025
+            type:
+              type: string
+              nullable: true
+              example: journal-article
+        metrics:
+          type: object
+          required: [citationCount]
+          properties:
+            citationCount:
+              type: integer
+              example: 12
         url:
           type: string
           format: uri
@@ -1181,7 +1228,9 @@ paths:
   /api/v1/public-journals:
     get:
       tags: [Public Journals]
-      summary: Cari jurnal dan karya ilmiah publik melalui proxy Crossref API
+      summary: Cari jurnal dan karya ilmiah publik melalui proxy Crossref API (v1 - Deprecated)
+      description: Endpoint jurnal publik versi v1 dengan bentuk item datar. Tetap aktif untuk kompatibilitas mundur, namun disarankan beralih ke `GET /api/v2/public-journals`.
+      deprecated: true
       security:
         - {}
         - BearerAuth: []
@@ -1198,7 +1247,28 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
       responses:
         '200':
-          description: Daftar referensi jurnal publik dari Crossref API
+          description: Daftar referensi jurnal publik dari Crossref API (bentuk v1)
+          headers:
+            X-API-Version:
+              description: Versi API yang melayani request
+              schema:
+                type: string
+                example: v1
+            Deprecation:
+              description: Menandakan endpoint telah berstatus deprecated
+              schema:
+                type: string
+                example: 'true'
+            Sunset:
+              description: Tanggal penghentian dukungan endpoint versi v1 (RFC 8594)
+              schema:
+                type: string
+                example: 'Wed, 30 Jun 2027 23:59:59 GMT'
+            Link:
+              description: Tautan ke endpoint versi pengganti (successor-version)
+              schema:
+                type: string
+                example: '</api/v2/public-journals>; rel="successor-version"'
           content:
             application/json:
               schema:
@@ -1210,6 +1280,52 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/PublicJournalSummary'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+
+  /api/v2/public-journals:
+    get:
+      tags: [Public Journals]
+      summary: Cari jurnal dan karya ilmiah publik melalui proxy Crossref API (v2)
+      description: Endpoint jurnal publik versi v2 dengan struktur `publication` dan `metrics` terkelompok (breaking change dari v1).
+      security:
+        - {}
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, default: computer science }
+          description: Kata kunci pencarian karya ilmiah (default `computer science` jika kosong)
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          description: Daftar referensi jurnal publik dari Crossref API (bentuk v2)
+          headers:
+            X-API-Version:
+              description: Versi API yang melayani request
+              schema:
+                type: string
+                example: v2
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: Jurnal publik berhasil diambil }
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PublicJournalSummaryV2'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
         '400':

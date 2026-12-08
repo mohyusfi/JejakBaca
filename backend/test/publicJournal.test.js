@@ -353,4 +353,181 @@ describe('Proxy Jurnal Publik Crossref API (GET /api/v1/public-journals)', () =>
       }
     });
   });
+
+  describe('Versioning & Header Sunset (GET /api/v1/public-journals & GET /api/v2/public-journals)', () => {
+    test('GET /api/v1/public-journals membawa header Deprecation, Sunset, Link, dan tetap melayani format lama', async () => {
+      mockCrossrefFetch(async () =>
+        jsonResponse({
+          message: {
+            'total-results': 1,
+            items: [
+              {
+                DOI: '10.1145/999999',
+                title: ['Legacy Flat Journal Schema'],
+                author: [{ given: 'Siti', family: 'Rahma' }],
+                'container-title': ['Journal of Legacy APIs'],
+                publisher: 'ACM',
+                published: { 'date-parts': [[2024, 1, 15]] },
+                type: 'journal-article',
+                'is-referenced-by-count': 7,
+                URL: 'https://doi.org/10.1145/999999',
+              },
+            ],
+          },
+        }),
+      );
+
+      const res = await originalFetch(`${baseUrl}/api/v1/public-journals?q=legacy-schema`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('x-api-version'), 'v1');
+      assert.equal(res.headers.get('deprecation'), 'true');
+      assert.equal(res.headers.get('sunset'), config.apiV1Sunset);
+      assert.equal(Number.isNaN(Date.parse(res.headers.get('sunset'))), false);
+      assert.equal(res.headers.get('sunset').endsWith('GMT'), true);
+      assert.equal(res.headers.get('link'), '</api/v2/public-journals>; rel="successor-version"');
+
+      const body = await res.json();
+      assert.equal(body.success, true);
+      assert.deepEqual(body.data[0], {
+        doi: '10.1145/999999',
+        title: 'Legacy Flat Journal Schema',
+        authors: ['Siti Rahma'],
+        journal: 'Journal of Legacy APIs',
+        publisher: 'ACM',
+        publishedYear: 2024,
+        type: 'journal-article',
+        citationCount: 7,
+        url: 'https://doi.org/10.1145/999999',
+      });
+    });
+
+    test('GET /api/v1/public-journals tetap menyertakan header Sunset saat terjadi error validasi 400', async () => {
+      const res = await originalFetch(`${baseUrl}/api/v1/public-journals?page=502&limit=20`);
+      assert.equal(res.status, 400);
+      assert.equal(res.headers.get('x-api-version'), 'v1');
+      assert.equal(res.headers.get('deprecation'), 'true');
+      assert.equal(res.headers.get('sunset'), config.apiV1Sunset);
+      assert.equal(res.headers.get('link'), '</api/v2/public-journals>; rel="successor-version"');
+    });
+
+    test('GET /api/v2/public-journals mengembalikan bentuk data nested (breaking change) tanpa header Sunset', async () => {
+      let upstreamCalls = 0;
+      mockCrossrefFetch(async () => {
+        upstreamCalls += 1;
+        return jsonResponse({
+          message: {
+            'total-results': 2,
+            items: [
+              {
+                DOI: '10.1145/222222',
+                title: ['Modern Nested Journal Schema'],
+                author: [{ given: 'Andi', family: 'Pratama' }],
+                'container-title': ['IEEE Access'],
+                publisher: 'IEEE',
+                published: { 'date-parts': [[2025, 6, 1]] },
+                type: 'journal-article',
+                'is-referenced-by-count': 42,
+                URL: 'https://doi.org/10.1145/222222',
+              },
+              {
+                DOI: '10.1007/333333',
+                title: ['Minimal Metadata Paper'],
+              },
+            ],
+          },
+        });
+      });
+
+      const res = await originalFetch(`${baseUrl}/api/v2/public-journals?q=nested-schema`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('x-api-version'), 'v2');
+      assert.equal(res.headers.get('deprecation'), null);
+      assert.equal(res.headers.get('sunset'), null);
+      assert.equal(res.headers.get('link'), null);
+
+      const body = await res.json();
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Jurnal publik berhasil diambil');
+      assert.deepEqual(body.meta, {
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+      });
+
+      assert.deepEqual(body.data, [
+        {
+          doi: '10.1145/222222',
+          title: 'Modern Nested Journal Schema',
+          authors: ['Andi Pratama'],
+          publication: {
+            journal: 'IEEE Access',
+            publisher: 'IEEE',
+            year: 2025,
+            type: 'journal-article',
+          },
+          metrics: {
+            citationCount: 42,
+          },
+          url: 'https://doi.org/10.1145/222222',
+        },
+        {
+          doi: '10.1007/333333',
+          title: 'Minimal Metadata Paper',
+          authors: ['Unknown Author'],
+          publication: {
+            journal: null,
+            publisher: null,
+            year: null,
+            type: null,
+          },
+          metrics: {
+            citationCount: 0,
+          },
+          url: 'https://doi.org/10.1007/333333',
+        },
+      ]);
+
+      // Pastikan field datar lama (v1) tidak ada lagi di root item v2
+      assert.equal('journal' in body.data[0], false);
+      assert.equal('publisher' in body.data[0], false);
+      assert.equal('publishedYear' in body.data[0], false);
+      assert.equal('type' in body.data[0], false);
+      assert.equal('citationCount' in body.data[0], false);
+
+      // Panggilan v1 dengan query yang sama memakai cache bersama tanpa memanggil Crossref ulang
+      const v1CachedRes = await originalFetch(`${baseUrl}/api/v1/public-journals?q=nested-schema`);
+      assert.equal(v1CachedRes.status, 200);
+      assert.equal(upstreamCalls, 1);
+      const v1CachedBody = await v1CachedRes.json();
+      assert.equal(v1CachedBody.data[0].publishedYear, 2025);
+      assert.equal(v1CachedBody.data[0].citationCount, 42);
+    });
+
+    test('GET /api/v2/public-journals dapat diakses oleh User dan Admin serta mengembalikan 400 saat offset > 10000', async () => {
+      mockCrossrefFetch(async () =>
+        jsonResponse({
+          message: { 'total-results': 0, items: [] },
+        }),
+      );
+
+      const userRes = await originalFetch(`${baseUrl}/api/v2/public-journals?q=v2-auth-check`, {
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+      assert.equal(userRes.status, 200);
+      assert.equal(userRes.headers.get('x-api-version'), 'v2');
+
+      const adminRes = await originalFetch(`${baseUrl}/api/v2/public-journals?q=v2-auth-check`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(adminRes.status, 200);
+      assert.equal(adminRes.headers.get('x-api-version'), 'v2');
+
+      const invalidRes = await originalFetch(`${baseUrl}/api/v2/public-journals?page=502&limit=20`);
+      assert.equal(invalidRes.status, 400);
+      assert.equal(invalidRes.headers.get('x-api-version'), 'v2');
+      const invalidBody = await invalidRes.json();
+      assert.equal(invalidBody.error.code, 'VALIDATION_ERROR');
+    });
+  });
 });

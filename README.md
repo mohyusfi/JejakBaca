@@ -15,7 +15,7 @@ Pengelolaan perpustakaan membutuhkan pemisahan yang jelas antara koleksi fisik m
 2. **Katalog Buku Publik, Jurnal Publik & Readlist (Eksternal)**
    - Mengambil data referensi buku dari **Open Library API** melalui proxy backend (`GET /api/v1/public-books`).
    - User dapat membaca deskripsi buku secara *lazy* dan menyimpannya ke daftar bacaan pribadi (**Readlist**) sebagai snapshot metadata, terpisah sepenuhnya dari transaksi peminjaman.
-   - Menyediakan pencarian referensi jurnal dan karya ilmiah eksternal secara *read-only* dari **Crossref API** (`GET /api/v1/public-journals`).
+   - Menyediakan pencarian referensi jurnal dan karya ilmiah eksternal secara *read-only* dari **Crossref API** (`GET /api/v1/public-journals` dan `GET /api/v2/public-journals`).
 
 ---
 
@@ -24,7 +24,7 @@ Pengelolaan perpustakaan membutuhkan pemisahan yang jelas antara koleksi fisik m
 ### Backend
 - **Runtime**: Node.js (ES Modules, `node:http`, `node:test`)
 - **Database**: SQLite menggunakan modul bawaan `node:sqlite` (`DatabaseSync`)
-- **Arsitektur API**: Hybrid **REST API** (`/api/v1/*` dan `/api/v2/health`, dengan header `Deprecation` & `Sunset` pada `/api/v1/health`) untuk transaksi/CRUD & **GraphQL** (`POST /graphql` dengan `graphql`) untuk *query aggregator* read-only
+- **Arsitektur API**: Hybrid **REST API** (`/api/v1/*`, `/api/v2/health`, dan `/api/v2/public-journals`, dengan header `Deprecation` & `Sunset` pada pasangan `/api/v1`) untuk transaksi/CRUD & **GraphQL** (`POST /graphql` dengan `graphql`) untuk *query aggregator* read-only
 - **Autentikasi**: JWT (*stateless*) melalui header `Authorization: Bearer`
 - **Integrasi Eksternal**: Open Library API (`https://openlibrary.org`) & Crossref API (`https://api.crossref.org`)
 - **Kontrak & Dokumentasi API**: OpenAPI (`docs/api/openapi.yaml`), GraphQL Schema (`backend/src/graphql/schema.graphql`), dan koleksi Bruno (`docs/bruno`)

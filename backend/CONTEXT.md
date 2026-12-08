@@ -29,7 +29,7 @@ Data referensi buku eksternal dari satu sumber Public API (Open Library) yang ha
 _Avoid_: Buku eksternal, buku gratis
 
 **Jurnal Publik**:
-Data referensi artikel dan karya ilmiah eksternal dari Crossref API (`GET /api/v1/public-journals`) yang bersifat *read-only* dan terpisah sepenuhnya dari transaksi Peminjaman maupun Readlist.
+Data referensi artikel dan karya ilmiah eksternal dari Crossref API (`GET /api/v1/public-journals` & `GET /api/v2/public-journals`) yang bersifat *read-only* dan terpisah sepenuhnya dari transaksi Peminjaman maupun Readlist.
 _Avoid_: Buku Perpustakaan, item Readlist
 
 **Peminjaman**:
